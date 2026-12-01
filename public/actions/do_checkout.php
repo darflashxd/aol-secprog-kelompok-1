@@ -19,7 +19,7 @@ if ($id === false || $quantity === false || !is_string($address) || !is_string($
 }
 
 try {
-    create_order(app_db(), (int) $_SESSION['user']['id'], $id, $quantity, trim($address), $key);
+    create_order(app_db(), (int) $_SESSION['user']['id'], $id, $quantity, trim($address), $key, (int) $_SESSION['sv']);
     $_SESSION['order_message'] = 'Pesanan dibuat.';
 } catch (DomainException $error) {
     $_SESSION['order_message'] = $error->getMessage();

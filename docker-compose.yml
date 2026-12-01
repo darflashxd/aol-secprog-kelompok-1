@@ -1,13 +1,12 @@
 services:
   web:
     build: .
-    container_name: aol_secprog_web
     restart: unless-stopped
     init: true
     ports:
-      - "8080:80"
+      - "127.0.0.1:${SHOPSECURE_HTTP_PORT:-8080}:80"
     volumes:
-      - .:/var/www/html
+      - .:/var/www/html:ro
       - avatar_storage:/var/www/html/storage/avatars
       - product_storage:/var/www/html/storage/products
     environment:
@@ -17,12 +16,14 @@ services:
       APP_URL: "${APP_URL:-http://localhost:8080}"
       APP_ALLOWED_HOSTS: "${APP_ALLOWED_HOSTS:-localhost:8080,127.0.0.1:8080}"
       AUTH_HASH_KEY: "${AUTH_HASH_KEY:?AUTH_HASH_KEY harus diset di .env}"
+      AUTH_TRUST_PROXY: "${AUTH_TRUST_PROXY:-0}"
+      AUTH_TRUSTED_PROXY_IPS: "${AUTH_TRUSTED_PROXY_IPS:-}"
       DB_HOST: db
       DB_PORT: 3306
       DB_NAME: aol_secprog
       DB_USER: "${DB_USER:?DB_USER harus diset di .env}"
       DB_PASS: "${DB_PASS:?DB_PASS harus diset di .env}"
-      PASSWORD_RESET_TRANSPORT: "${PASSWORD_RESET_TRANSPORT:-mail}"
+      PASSWORD_RESET_TRANSPORT: "${PASSWORD_RESET_TRANSPORT:-none}"
       MAIL_FROM: "${MAIL_FROM:-no-reply@shopsecure.local}"
     depends_on:
       db:
@@ -39,8 +40,7 @@ services:
         max-file: "3"
 
   db:
-    image: mysql:8.0
-    container_name: aol_secprog_db
+    build: ./database
     restart: unless-stopped
 
     environment:
@@ -58,15 +58,8 @@ services:
       - --sql-mode=STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION
     volumes:
       - db_data:/var/lib/mysql
-      - ./database/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
-      - ./database/seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
-      - ./database/audit_logs.sql:/docker-entrypoint-initdb.d/03_audit_logs.sql:ro
-      - ./database/migrations/001_auth_session.sql:/docker-entrypoint-initdb.d/04_auth_session.sql:ro
-      - ./database/migrations/002_account_recovery.sql:/docker-entrypoint-initdb.d/05_account_recovery.sql:ro
-      - ./database/migrations/002_checkout.sql:/docker-entrypoint-initdb.d/06_checkout.sql:ro
-      - ./database/init/06_app_grants.sh:/docker-entrypoint-initdb.d/07_app_grants.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql --protocol=TCP -h127.0.0.1 -u$$MYSQL_USER $$MYSQL_DATABASE -NBe 'SELECT 1 FROM app_migrations WHERE version = 3' | grep -qx 1"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -83,7 +76,7 @@ services:
 
   phpmyadmin:
     image: phpmyadmin/phpmyadmin:5.2
-    container_name: aol_secprog_pma
+    profiles: [tools]
     restart: unless-stopped
 
     ports:

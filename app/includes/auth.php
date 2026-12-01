@@ -224,6 +224,34 @@ function auth_revoke_sessions(int $userId): void
     )->execute([$userId]);
 }
 
+function auth_lock_actor(PDO $pdo): array
+{
+    $stmt = $pdo->prepare(
+        "SELECT avatar FROM users WHERE id = ? AND session_version = ? AND role = ? AND status = 'active' FOR UPDATE"
+    );
+    $stmt->execute([(int) $_SESSION['uid'], (int) $_SESSION['sv'], $_SESSION['user']['role']]);
+    $actor = $stmt->fetch();
+    if (!$actor) {
+        throw new DomainException('Sesi tidak lagi valid. Silakan login kembali.');
+    }
+    return $actor;
+}
+
+function auth_write_as_actor(PDO $pdo, callable $write): mixed
+{
+    $pdo->beginTransaction();
+    try {
+        $result = $write(auth_lock_actor($pdo));
+        $pdo->commit();
+        return $result;
+    } catch (Throwable $error) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $error;
+    }
+}
+
 
 function auth_update_password(int $userId, string $newPassword): void
 {
@@ -327,4 +355,5 @@ function auth_find_user_by_email(string $email): ?array
 
 
 current_user();
+http_security_headers();
 

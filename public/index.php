@@ -2,7 +2,13 @@
 // Home / Catalog Page
 require_once __DIR__ . '/../app/includes/auth.php';
 require_once __DIR__ . '/../app/includes/security.php';
-$products = app_db()->query('SELECT id, name, price, stock FROM products WHERE stock > 0 ORDER BY id')->fetchAll();
+require_once __DIR__ . '/../app/includes/orders.php';
+$db = app_db();
+if ($db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql') {
+    expire_pending_orders($db);
+}
+$products = $db->query("SELECT p.id, p.name, p.price, p.stock FROM products p JOIN users u ON u.id = p.seller_id
+    WHERE p.stock > 0 AND u.role = 'seller' AND u.status = 'active' ORDER BY p.id")->fetchAll();
 ?>
 <!DOCTYPE html>
 <html lang="en">

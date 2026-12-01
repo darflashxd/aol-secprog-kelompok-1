@@ -6,6 +6,7 @@ require_once __DIR__ . '/../../app/includes/security.php';
 require_once __DIR__ . '/../../app/includes/flash.php';
 require_once __DIR__ . '/../../app/includes/upload.php';
 require_once __DIR__ . '/../../app/includes/profile_service.php';
+require_once __DIR__ . '/../../app/includes/rate_limit.php';
 require_once __DIR__ . '/../../app/config/database.php';
 
 /** @var PDO $pdo */
@@ -26,15 +27,6 @@ if (!verify_csrf_token()) {
 
 $userId = (int) $_SESSION['user']['id'];
 
-$current = profile_find_user($pdo, $userId);
-if ($current === null || $current['status'] !== 'active') {
-    // Akun tidak lagi aktif: akhiri sesi lewat helper WP1 agar cookie sesi
-    // dihapus, sesi kosong dibuat ulang, dan notifikasi ditampilkan.
-    auth_end_session('account_not_active');
-    header('Location: /login.php');
-    exit;
-}
-
 $file = $_FILES['avatar'] ?? null;
 if (!is_array($file)) {
     flash_set('error', 'Tidak ada file yang dipilih.');
@@ -43,6 +35,9 @@ if (!is_array($file)) {
 }
 
 try {
+    if (auth_rate_limit_reserve('upload', (string) $userId, UPLOAD_USER_MAX, AUTH_RATE_LIMIT_WINDOW)) {
+        throw new UploadRejected('Terlalu banyak unggahan. Silakan coba lagi nanti.');
+    }
     $filename = upload_store_image($file, 'avatar');
 } catch (UploadRejected $e) {
     // UploadRejected messages are written for end users and never contain paths.
@@ -57,7 +52,10 @@ try {
 }
 
 try {
-    profile_set_avatar($pdo, $userId, $filename);
+    $previousAvatar = auth_write_as_actor($pdo, function (array $actor) use ($pdo, $userId, $filename) {
+        profile_set_avatar($pdo, $userId, $filename);
+        return $actor['avatar'];
+    });
 } catch (Throwable $e) {
     error_log('Avatar DB update failed: ' . $e->getMessage());
     upload_delete('avatar', $filename);
@@ -67,7 +65,7 @@ try {
 }
 
 // Only after the new file is committed do we remove the previous one.
-upload_delete('avatar', $current['avatar'] ?? null);
+upload_delete('avatar', $previousAvatar);
 
 $_SESSION['user']['avatar'] = $filename;
 flash_set('success', 'Foto profil berhasil diperbarui.');

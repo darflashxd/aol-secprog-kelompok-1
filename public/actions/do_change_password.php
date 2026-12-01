@@ -88,7 +88,7 @@ auth_audit('auth.password.changed', 'success', ['user_id' => $userId]);
 
 // Outstanding reset tokens are already invalid because session_version changed;
 // remove them as defence in depth.
-password_reset_delete_for_user(app_db(), $userId);
+password_reset_delete_for_user(app_db(), $userId, (int) $row['session_version']);
 
 // Semua sesi (termasuk sesi ini) tidak valid setelah session_version naik.
 auth_destroy_session(true);

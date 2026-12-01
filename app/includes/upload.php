@@ -13,6 +13,7 @@ const UPLOAD_MAX_PIXELS   = 16000000;        // 16 MP, decompression-bomb guard
 const UPLOAD_MIN_SIDE     = 16;              // px, reject empty/tracker images
 const UPLOAD_AVATAR_BOX   = 512;             // px, longest side of stored avatar
 const UPLOAD_PRODUCT_BOX  = 1200;            // px, longest side of stored product image
+const UPLOAD_USER_MAX     = 20;
 
 const UPLOAD_ALLOWED_EXT  = ['jpg', 'jpeg', 'png', 'webp'];
 const UPLOAD_ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp'];
@@ -133,9 +134,6 @@ function upload_validate_bytes(string $sourcePath, int $declaredSize): int
     return $realSize;
 }
 
-
- * @return string the random filename that was stored
- */
 function upload_store_image_file(string $sourcePath, string $originalName, int $declaredSize, string $kind): string
 {
     // Fail closed when the server cannot re-encode images (GD missing).
@@ -270,12 +268,14 @@ function upload_downscale(GdImage $image, string $kind): GdImage
 
     $newWidth  = max(1, (int) round($width * $scale));
     $newHeight = max(1, (int) round($height * $scale));
-    $resized   = imagescale($image, $newWidth, $newHeight, IMG_BICUBIC_FIXED);
+    $resized   = imagescale($image, $newWidth, $newHeight, IMG_BILINEAR_FIXED);
 
     if ($resized === false) {
-        return $image;
+        imagedestroy($image);
+        throw new UploadRejected('Gambar gagal diperkecil.');
     }
 
+    imagedestroy($image);
     return $resized;
 }
 

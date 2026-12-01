@@ -29,6 +29,7 @@ if (!filter_var($productId, FILTER_VALIDATE_INT)) {
 
 $pdo->beginTransaction();
 try {
+    auth_lock_actor($pdo);
     $stmt = $pdo->prepare('SELECT image FROM products WHERE id = ? AND seller_id = ? FOR UPDATE');
     $stmt->execute([$productId, $sellerId]);
     $product = $stmt->fetch();

@@ -61,6 +61,7 @@ RUN mkdir -p /var/www/html/storage/avatars /var/www/html/storage/products \
 # Serve only the public directory; application code stays outside the web root.
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
 RUN sed -ri 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \
-    && sed -ri 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf
+    && sed -ri 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf \
+    && sed -ri 's/(CustomLog .*) combined$/\1 shopsecure/' /etc/apache2/sites-available/*.conf
 
 EXPOSE 80

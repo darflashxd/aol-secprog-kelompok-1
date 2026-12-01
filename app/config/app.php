@@ -47,7 +47,9 @@ if (!defined('APP_CONFIG_LOADED')) {
         if (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') {
             return true;
         }
-        return (int) ($_SERVER['SERVER_PORT'] ?? 0) === 443;
+        return (int) ($_SERVER['SERVER_PORT'] ?? 0) === 443
+            || (function_exists('auth_request_from_trusted_proxy') && auth_request_from_trusted_proxy()
+                && strtolower(trim((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))) === 'https');
     }
 
     /**
@@ -103,7 +105,7 @@ if (!defined('APP_CONFIG_LOADED')) {
 
     $appDebug = filter_var(getenv('APP_DEBUG') ?: '0', FILTER_VALIDATE_BOOLEAN);
     // Never render technical details in production, even if APP_DEBUG was set.
-    define('APP_DEBUG', $appDebug && APP_ENV !== 'production');
+    define('APP_DEBUG', $appDebug && in_array(APP_ENV, ['local', 'development', 'test'], true));
 
     define('APP_URL', app_normalize_url((string) (getenv('APP_URL') ?: '')));
     define('APP_ALLOWED_HOSTS', array_values(array_filter(array_map(

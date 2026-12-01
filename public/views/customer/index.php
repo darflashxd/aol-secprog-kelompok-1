@@ -2,11 +2,13 @@
 // Customer Dashboard
 require_once __DIR__ . '/../../../app/includes/auth.php';
 require_once __DIR__ . '/../../../app/includes/security.php';
+require_once __DIR__ . '/../../../app/includes/orders.php';
 
 require_role('customer');
 
 $user = current_user();
 
+expire_pending_orders(app_db());
 $stmt = app_db()->prepare('SELECT id, total_amount, status FROM orders WHERE customer_id = ? ORDER BY id DESC');
 $stmt->execute([(int) $_SESSION['user']['id']]);
 $orders = $stmt->fetchAll();

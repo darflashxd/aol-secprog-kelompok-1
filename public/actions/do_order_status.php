@@ -18,7 +18,7 @@ if ($id === false || !is_string($action)) {
 
 $role = $_SESSION['user']['role'];
 try {
-    change_order(app_db(), (int) $_SESSION['user']['id'], $role, $id, $action);
+    change_order(app_db(), (int) $_SESSION['user']['id'], $role, $id, $action, (int) $_SESSION['sv']);
     $_SESSION['order_message'] = 'Status pesanan diperbarui.';
 } catch (DomainException $error) {
     $_SESSION['order_message'] = $error->getMessage();

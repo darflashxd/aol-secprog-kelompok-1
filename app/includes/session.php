@@ -25,19 +25,7 @@ function auth_request_from_trusted_proxy(): bool
 
 function auth_request_is_https(): bool
 {
-    if (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') {
-        return true;
-    }
-    if ((int) ($_SERVER['SERVER_PORT'] ?? 0) === 443) {
-        return true;
-    }
-    if (auth_request_from_trusted_proxy()) {
-        $proto = strtolower(trim((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')));
-        if ($proto === 'https') {
-            return true;
-        }
-    }
-    return false;
+    return app_request_is_https();
 }
 
 
@@ -52,6 +40,9 @@ function session_bootstrap(): void
     }
 
     $secure = auth_request_is_https();
+    if (PHP_SAPI !== 'cli' && APP_ENV === 'production' && str_starts_with(APP_URL, 'https://') && !$secure) {
+        app_fail('Koneksi HTTPS diperlukan.', 400);
+    }
 
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');

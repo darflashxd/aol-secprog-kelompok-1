@@ -8,20 +8,20 @@ $dbPort = getenv('DB_PORT') ?: '3306';
 $dbName = getenv('DB_NAME') ?: 'aol_secprog';
 
 $dbUser = getenv('DB_USER');
-$dbUser = $dbUser === false ? 'root' : $dbUser;
 $dbPass = getenv('DB_PASS');
-$dbPass = $dbPass === false ? '' : $dbPass;
+$dbUser = $dbUser === false ? null : $dbUser;
+$dbPass = $dbPass === false ? null : $dbPass;
 
 $dsn = "mysql:host={$dbHost};port={$dbPort};dbname={$dbName};charset=utf8mb4";
 
 
 $dsnOverride = getenv('DB_DSN');
-if (is_string($dsnOverride) && $dsnOverride !== '') {
-    $dsn    = $dsnOverride;
-    $dbUser = getenv('DB_USER');
-    $dbPass = getenv('DB_PASS');
-    $dbUser = $dbUser === false ? null : $dbUser;
-    $dbPass = $dbPass === false ? null : $dbPass;
+if (APP_ENV !== 'production' && is_string($dsnOverride) && $dsnOverride !== '') {
+    $dsn = $dsnOverride;
+}
+if (str_starts_with($dsn, 'mysql:')
+    && (!$dbUser || strcasecmp($dbUser, 'root') === 0 || !$dbPass || (APP_ENV === 'production' && strlen($dbPass) < 16))) {
+    app_fail('Konfigurasi database belum siap.', 503);
 }
 
 $options = [
@@ -43,6 +43,9 @@ if (str_starts_with($dsn, 'mysql:')) {
 
 try {
     $pdo = new PDO($dsn, $dbUser, $dbPass, $options);
+    if (APP_ENV === 'production' && !$pdo->query('SELECT 1 FROM app_migrations WHERE version = 3')->fetchColumn()) {
+        app_fail('Migrasi database belum siap.', 503);
+    }
 } catch (PDOException $e) {
     if (PHP_SAPI === 'cli') {
         throw $e;

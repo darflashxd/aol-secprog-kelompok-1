@@ -25,17 +25,13 @@ if (!verify_csrf_token()) {
 
 $userId = (int) $_SESSION['user']['id'];
 
-// Re-check the account on every write: deleted or suspended accounts must not act.
-$current = profile_find_user($pdo, $userId);
-if ($current === null || $current['status'] !== 'active') {
-    // Akun tidak lagi aktif: akhiri sesi lewat helper WP1 agar cookie sesi
-    // dihapus, sesi kosong dibuat ulang, dan notifikasi ditampilkan.
-    auth_end_session('account_not_active');
+try {
+    $result = auth_write_as_actor($pdo, fn () => profile_update($pdo, $userId, $_POST));
+} catch (DomainException $error) {
+    auth_end_session('session_revoked');
     header('Location: /login.php');
     exit;
 }
-
-$result = profile_update($pdo, $userId, $_POST);
 
 if (!$result['ok']) {
     flash_set('error', implode(' ', $result['errors']));

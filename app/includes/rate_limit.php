@@ -23,7 +23,7 @@ function auth_rate_limit_reserve(string $scope, string $identifier, int $max, in
     }
 
     $hash = auth_rate_limit_identifier($scope, $identifier);
-    
+    $stmt = app_db()->prepare(
         'INSERT INTO login_attempts (scope, identifier_hash, attempt_count, window_started_at)
          VALUES (?, ?, 1, NOW())
          ON DUPLICATE KEY UPDATE

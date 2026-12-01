@@ -60,7 +60,7 @@ if ($tab === 'dashboard') {
 if ($tab === 'transactions') {
     $txStatuses = ['pending', 'paid', 'shipped', 'completed', 'cancelled'];
     $txFilter = admin_get_enum('status', $txStatuses);
-    $summary = $pdo->query("SELECT COUNT(*) AS total_orders, COALESCE(SUM(CASE WHEN status <> 'cancelled' THEN total_amount END), 0) AS revenue FROM orders")->fetch();
+    $summary = $pdo->query("SELECT COUNT(*) AS total_orders, COALESCE(SUM(CASE WHEN status IN ('paid', 'shipped', 'completed') THEN total_amount END), 0) AS revenue FROM orders")->fetch();
     $byStatus = [];
     foreach ($pdo->query('SELECT status, COUNT(*) AS c FROM orders GROUP BY status')->fetchAll() as $row) {
         $byStatus[$row['status']] = (int) $row['c'];
@@ -374,7 +374,7 @@ document.addEventListener('submit', function (event) {
 
     <div class="cards">
         <div class="card"><div class="muted">Total Order</div><div class="num"><?= e((string) (int) $summary['total_orders']) ?></div></div>
-        <div class="card"><div class="muted">Pendapatan (non-cancelled)</div><div class="num">Rp <?= e(number_format((float) $summary['revenue'], 0, ',', '.')) ?></div></div>
+        <div class="card"><div class="muted">Pendapatan simulasi</div><div class="num">Rp <?= e(number_format((float) $summary['revenue'], 0, ',', '.')) ?></div></div>
         <?php foreach ($txStatuses as $s): ?>
             <div class="card"><div class="muted"><?= e(ucfirst($s)) ?></div><div class="num"><?= e((string) ($byStatus[$s] ?? 0)) ?></div></div>
         <?php endforeach; ?>

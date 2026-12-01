@@ -137,6 +137,7 @@ $imageUrl  = upload_public_url('product', $product['image'] ?? null);
 
         <label>Stock</label><br>
 
+        <input type="hidden" name="stock_before" value="<?= e($product['stock']) ?>">
         <input type="number" name="stock" min="0" value="<?= e($product['stock']) ?>" required>
 
         <br><br>

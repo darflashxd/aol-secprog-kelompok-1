@@ -4,6 +4,7 @@
 require_once __DIR__ . '/../../app/includes/auth.php';
 require_once __DIR__ . '/../../app/includes/security.php';
 require_once __DIR__ . '/../../app/includes/upload.php';
+require_once __DIR__ . '/../../app/includes/rate_limit.php';
 require_once __DIR__ . '/../../app/config/database.php';
 
 /** @var PDO $pdo */
@@ -49,6 +50,9 @@ if (!is_array($file)) {
 }
 
 try {
+    if (auth_rate_limit_reserve('upload', (string) $sellerId, UPLOAD_USER_MAX, AUTH_RATE_LIMIT_WINDOW)) {
+        throw new UploadRejected('Terlalu banyak unggahan. Silakan coba lagi nanti.');
+    }
     $filename = upload_store_image($file, 'product');
 } catch (UploadRejected $e) {
     $_SESSION['seller_flash'] = ['type' => 'error', 'message' => $e->getMessage()];
@@ -63,6 +67,7 @@ try {
 
 try {
     $pdo->beginTransaction();
+    auth_lock_actor($pdo);
     $stmt = $pdo->prepare('SELECT image FROM products WHERE id = :id AND seller_id = :seller FOR UPDATE');
     $stmt->execute(['id' => $productId, 'seller' => $sellerId]);
     $product = $stmt->fetch();

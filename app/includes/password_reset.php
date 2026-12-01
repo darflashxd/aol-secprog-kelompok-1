@@ -62,9 +62,10 @@ function password_reset_issue(PDO $pdo, array $user): string
     try {
         // Serialise issuance per account: only one active token may exist.
         $lock = $pdo->prepare(
-            "SELECT id FROM users WHERE id = ? AND status = 'active'" . password_reset_for_update($pdo)
+            "SELECT id FROM users WHERE id = ? AND status = 'active' AND email = ? AND session_version = ?"
+            . password_reset_for_update($pdo)
         );
-        $lock->execute([(int) $user['id']]);
+        $lock->execute([(int) $user['id'], $user['email'], (int) $user['session_version']]);
         if (!$lock->fetch()) {
             throw new RuntimeException('Account is not active.');
         }
@@ -169,31 +170,30 @@ function password_reset_consume(PDO $pdo, mixed $token, string $newPassword): ar
         ];
     }
 
-    $now = password_reset_now();
     $tokenHash = password_reset_token_hash($token);
 
     $pdo->beginTransaction();
     try {
-        $stmt = $pdo->prepare(
-            'SELECT id AS reset_id, user_id, session_version AS token_session_version
-             FROM password_resets
-             WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?' . password_reset_for_update($pdo)
+        $userStmt = $pdo->prepare(
+            'SELECT id, email, status, session_version FROM users WHERE id = ?' . password_reset_for_update($pdo)
         );
-        $stmt->execute([$tokenHash, $now]);
-        $reset = $stmt->fetch();
-        if ($reset === false) {
+        $userStmt->execute([$pre['user_id']]);
+        $user = $userStmt->fetch();
+        if (!$user || $user['status'] !== 'active' || (int) $user['session_version'] !== $pre['session_version']) {
             $pdo->rollBack();
             return ['ok' => false, 'reason' => 'invalid'];
         }
 
-        $userStmt = $pdo->prepare(
-            'SELECT id, email, name, status, session_version FROM users WHERE id = ?' . password_reset_for_update($pdo)
+        $now = password_reset_now();
+        $stmt = $pdo->prepare(
+            'SELECT id AS reset_id
+             FROM password_resets
+             WHERE token_hash = ? AND user_id = ? AND session_version = ? AND used_at IS NULL AND expires_at > ?'
+            . password_reset_for_update($pdo)
         );
-        $userStmt->execute([(int) $reset['user_id']]);
-        $user = $userStmt->fetch();
-        if ($user === false
-            || ($user['status'] ?? '') !== 'active'
-            || (int) $user['session_version'] !== (int) $reset['token_session_version']) {
+        $stmt->execute([$tokenHash, $user['id'], $user['session_version'], $now]);
+        $reset = $stmt->fetch();
+        if ($reset === false) {
             $pdo->rollBack();
             return ['ok' => false, 'reason' => 'invalid'];
         }
@@ -267,10 +267,11 @@ function password_reset_purge(PDO $pdo): void
 }
 
 
-function password_reset_delete_for_user(PDO $pdo, int $userId): void
+function password_reset_delete_for_user(PDO $pdo, int $userId, int $previousVersion): void
 {
     try {
-        $pdo->prepare('DELETE FROM password_resets WHERE user_id = ?')->execute([$userId]);
+        $pdo->prepare('DELETE FROM password_resets WHERE user_id = ? AND session_version <= ?')
+            ->execute([$userId, $previousVersion]);
     } catch (Throwable $e) {
         error_log('[password_reset] delete-for-user failed: ' . $e->getMessage());
     }
@@ -285,7 +286,10 @@ function password_reset_transport(): string
 {
     $transport = strtolower(trim((string) (getenv('PASSWORD_RESET_TRANSPORT') ?: '')));
     if ($transport === '') {
-        return APP_ENV === 'production' ? 'mail' : 'log';
+        return APP_ENV === 'production' ? 'none' : 'log';
+    }
+    if ($transport === 'log' && !in_array(APP_ENV, ['local', 'development', 'test'], true)) {
+        return 'none';
     }
     return in_array($transport, ['mail', 'log', 'none'], true) ? $transport : 'none';
 }

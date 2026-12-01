@@ -98,12 +98,10 @@ if (!defined('AUTH_CONFIG_LOADED')) {
     define('AUTH_PASSWORD_RESET_SUBMIT_TOKEN_MAX', auth_config_rate_int('AUTH_PASSWORD_RESET_SUBMIT_TOKEN_MAX', 5, 1000));
     define('AUTH_PASSWORD_RESET_CLEANUP_RETENTION', 86400);
 
-    // helpers
-    // Kunci untuk pseudonimisasi identifier pada tabel login_attempts dan HMAC
-    // token reset password. Wajib diganti di produksi melalui AUTH_HASH_KEY.
-    define('AUTH_HASH_KEY', getenv('AUTH_HASH_KEY') ?: 'shopsecure-auth-rate-limit');
-
-    if (PHP_SAPI !== 'cli' && APP_ENV === 'production' && getenv('AUTH_HASH_KEY') === false) {
-        error_log('[security] CRITICAL: AUTH_HASH_KEY belum diset di produksi; rate-limit dan token reset memakai nilai default pengembangan.');
+    $hashKey = getenv('AUTH_HASH_KEY');
+    if (APP_ENV === 'production' && (!is_string($hashKey) || !preg_match('/\A[a-f0-9]{64}\z/i', $hashKey)
+        || count(array_unique(str_split(strtolower($hashKey)))) < 8)) {
+        app_fail('Konfigurasi keamanan belum siap.', 503);
     }
+    define('AUTH_HASH_KEY', $hashKey !== false && $hashKey !== '' ? $hashKey : bin2hex(random_bytes(32)));
 }

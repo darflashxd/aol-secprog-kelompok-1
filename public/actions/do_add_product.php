@@ -48,21 +48,14 @@ if (
     die('Invalid stock.');
 }
 
-$stmt = $pdo->prepare("
-    INSERT INTO products
-        (seller_id, category_id, name, description, price, stock)
-    VALUES
-        (?, ?, ?, ?, ?, ?)
-");
-
-$stmt->execute([
-    $sellerId,
-    $categoryId,
-    trim($name),
-    trim($description),
-    $price,
-    $stock
-]);
+try {
+    auth_write_as_actor($pdo, fn () => $pdo->prepare(
+        'INSERT INTO products (seller_id, category_id, name, description, price, stock) VALUES (?, ?, ?, ?, ?, ?)'
+    )->execute([$sellerId, $categoryId, trim($name), trim($description), $price, $stock]));
+} catch (DomainException $error) {
+    http_response_code(403);
+    exit($error->getMessage());
+}
 
 header('Location: /views/seller/index.php');
 exit;
